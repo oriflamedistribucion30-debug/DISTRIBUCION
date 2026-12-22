@@ -1,4 +1,146 @@
-<!doctype html><html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#176b5d"><meta name="referrer" content="no-referrer"><title>Mi Pedido Oriflame</title>
+<!doctype html><html lang="es"><head><meta charset="utf-8">
+<style id="of-version-style">/* Version notice: isolated from existing UI and application styles. */
+#of-version-notice{position:fixed;z-index:100000;right:16px;bottom:16px;width:min(390px,calc(100% - 32px));box-sizing:border-box;background:#fff;border:1px solid #cfe3db;border-radius:14px;padding:14px;box-shadow:0 8px 32px #153e3029;font-family:system-ui,-apple-system,"Segoe UI",sans-serif;color:#173d33;display:flex;flex-direction:column;gap:10px;line-height:1.4;text-align:left}
+#of-version-notice .ofv-row{display:flex;align-items:center;gap:10px}
+#of-version-notice .ofv-icon{display:grid;place-items:center;flex:none;width:36px;height:36px;background:#e2f3eb;color:#176b5d;border-radius:10px;font-size:24px;font-weight:650}
+#of-version-notice .ofv-copy{display:grid;gap:4px;min-width:0}
+#of-version-notice .ofv-copy strong{display:block;font-size:15px;font-weight:750;color:#183b31;letter-spacing:normal}
+#of-version-notice #of-version-status{font-size:12px;color:#526b62;overflow-wrap:anywhere}
+#of-version-notice #of-version-apply{display:block;width:100%;border:1px solid #176b5d;color:white;background:#176b5d;border-radius:9px;padding:10px 14px;font-size:13px;font-weight:700;line-height:1.3;min-height:44px;cursor:pointer}
+#of-version-notice #of-version-apply:hover{background:#0d5448}
+#of-version-notice #of-version-apply:focus-visible{outline:3px solid #8fceba;outline-offset:2px}
+@media(max-width:560px){#of-version-notice{right:10px;bottom:calc(10px + env(safe-area-inset-bottom,0px));width:calc(100% - 20px);padding:12px}}
+
+#of-version-notice[hidden]{display:none!important}
+#of-version-notice .ofv-actions{display:grid;grid-template-columns:auto minmax(0,1fr);gap:8px}
+#of-version-notice #of-version-later{min-height:44px;padding:10px 12px;border:1px solid #d3e2da;border-radius:9px;background:#fff;color:#41645a;font-size:13px;font-weight:650;cursor:pointer}
+#of-version-notice #of-version-later:hover{background:#f0f7f3}
+</style>
+<script id="of-version-control">
+// Independent static version check. Does not access Firebase.
+(function(){
+ 'use strict';
+ const local={"app":"distribucion","release":202612220001,"version":"3.6.9"};
+ const PERIOD=300000, MIN_FOCUS=15000, TIMEOUT=8000;
+ const guards=[], operations=new Set();
+ let timer=null,flight=null,lastCheck=0,remote=null,banner=null,status=null,action=null,checkingUI=false,autoTried=false,majorHook=null,majorHandled=false,started=false,snoozeUntil=0;
+ const control={
+  guard(fn){if(typeof fn==='function')guards.push(fn)},
+  watch(p){if(p&&typeof p.then==='function'){const token={};operations.add(token);p.then(()=>operations.delete(token),()=>operations.delete(token))}return p},
+  wrap(fn){return function(...args){return control.watch(fn.apply(this,args))}},
+  major(fn){majorHook=typeof fn==='function'?fn:null},
+  check(){return check(false)}
+ };
+ globalThis.__oriflameReleaseControl=control;
+ const online=()=>navigator.onLine!==false;
+ const visible=()=>document.visibilityState!=='hidden';
+ function isVisible(el){
+  if(!el||el.hidden)return false;
+  const cs=getComputedStyle(el);return cs.display!=='none'&&cs.visibility!=='hidden'&&el.getClientRects().length>0;
+ }
+ function blockReason(){
+  if(operations.size)return 'Hay una operación en curso. Espera que termine.';
+  for(const guard of guards){try{const r=guard();if(r)return typeof r==='string'?r:'Hay una operación en curso. Espera que termine.'}catch{return 'La plataforma aún está preparando sus datos.'}}
+  if(local.app!=='distribucion'){
+   const modals=document.querySelectorAll('dialog[open],[role="dialog"],.modal-bg,.modal-backdrop,.chart-modal-backdrop,.comment-editor-backdrop,.modal.show,#modal');
+   if(Array.from(modals).some(isVisible))return 'Cierra o guarda la operación abierta antes de actualizar.';
+  }
+  const buttons=document.querySelectorAll('button:disabled,input[type="submit"]:disabled,[aria-busy="true"]');
+  if(Array.from(buttons).some(el=>isVisible(el)&&((el.getAttribute('aria-busy')==='true')||/\b(guardando|procesando|confirmando|publicando|sincronizando|cargando|actualizando|aplicando|comprobando|validando|enviando|registrando|liberando|eliminando|verificando)\b/i.test(el.textContent||el.value||''))))return 'Hay una operación en curso. Espera que termine.';
+  return '';
+ }
+ const portalAdmin=()=>local.app==='distribucion'&&isVisible(document.getElementById('adminView'));
+ function pristinePublic(){
+  if(local.app!=='distribucion'||portalAdmin())return false;
+  const code=document.getElementById('code'), result=document.getElementById('results'),empty=document.getElementById('emptyCopy'),notice=document.getElementById('notice');
+  if(!code||!result||code.value.trim()||isVisible(result)||isVisible(empty)||isVisible(notice))return false;
+  const active=document.activeElement;
+  if(active&&active.matches('input,textarea,select,[contenteditable="true"]'))return false;
+  return true;
+ }
+ function targetKey(r){return 'oriflame-release-attempt:'+local.app+':'+r.release}
+ function attempted(r){try{return sessionStorage.getItem(targetKey(r))==='1'}catch{return true}}
+ function remember(r){try{sessionStorage.setItem(targetKey(r),'1');return true}catch{return false}}
+ function navigate(r){
+  const url=new URL(location.href);url.searchParams.set('_ofv',String(r.release));
+  remember(r);location.replace(url.href);
+ }
+ function renderBanner(){
+  if(!remote||!document.body)return;
+  if(Date.now()<snoozeUntil){if(banner)banner.hidden=true;return;}
+  if(!banner){
+   banner=document.createElement('aside');banner.id='of-version-notice';banner.setAttribute('aria-label','Actualización de la plataforma');
+   banner.innerHTML='<div class="ofv-row"><span class="ofv-icon" aria-hidden="true">↻</span><div class="ofv-copy"><strong>Nueva versión disponible</strong><span id="of-version-status" aria-live="polite"></span></div></div><div class="ofv-actions"><button type="button" id="of-version-later">Más tarde</button><button type="button" id="of-version-apply">Actualizar ahora</button></div>';
+   document.body.appendChild(banner);status=banner.querySelector('#of-version-status');action=banner.querySelector('#of-version-apply');
+   action.addEventListener('click',()=>apply(false));
+   banner.querySelector('#of-version-later').addEventListener('click',()=>{snoozeUntil=Date.now()+PERIOD;banner.hidden=true});
+  }
+  banner.hidden=false;
+  const reason=blockReason();
+  status.textContent=reason||('Versión '+remote.version+' disponible. '+(local.app==='distribucion'&&!portalAdmin()?'Consulta o actualiza cuando estés listo.':'Termina y guarda tus cambios antes de actualizar.'));
+  // The button stays clickable: a fresh guard check is performed immediately before any navigation.
+  if(!reason&&!majorHandled&&majorHook){
+   try{majorHandled=majorHook(remote)===true}catch{}
+  }
+ }
+ function apply(automatic){
+  if(!remote||!online()||!visible())return false;
+  const reason=blockReason();
+  if(reason){if(status)status.textContent=reason;return false}
+  if(automatic){
+   // Only an untouched public search can be replaced automatically. Persist attempt per target
+   // so a manifest deployed before the HTML or an old CDN response cannot cause a reload loop.
+   if(Date.now()<snoozeUntil||autoTried||!pristinePublic()||attempted(remote))return false;
+   autoTried=true;if(!remember(remote))return false;
+  }else if(local.app!=='distribucion'||portalAdmin()){
+   if(!window.confirm('¿Terminaste de guardar tus cambios? La página se actualizará a la versión '+remote.version+'.'))return false;
+   if(blockReason()){renderBanner();return false}
+  }else if(!pristinePublic()){
+   if(!window.confirm('Se actualizará la página y tendrás que volver a consultar tu código. ¿Continuar?'))return false;
+   if(blockReason()){renderBanner();return false}
+  }
+  navigate(remote);return true;
+ }
+ function schedule(){
+  if(timer!==null){clearTimeout(timer);timer=null}
+  if(started&&visible()&&online()&&/^https?:$/.test(location.protocol))timer=setTimeout(()=>{void check(false)},PERIOD);
+ }
+ async function check(focus){
+  if(!started||!visible()||!online()||!/^https?:$/.test(location.protocol)){schedule();return}
+  if(flight)return flight;
+  if(focus&&lastCheck&&Date.now()-lastCheck<MIN_FOCUS){renderBanner();if(remote)apply(true);schedule();return}
+  lastCheck=Date.now();
+  const abort=new AbortController(),deadline=setTimeout(()=>abort.abort(),TIMEOUT);
+  flight=(async()=>{
+   try{
+    const url=new URL('version.json',location.href);url.searchParams.set('_',String(Math.floor(Date.now()/60000)));
+    const response=await fetch(url.href,{method:'GET',cache:'no-store',credentials:'same-origin',redirect:'error',signal:abort.signal});
+    if(!response.ok)return;
+    const v=await response.json();
+    if(!v||v.app!==local.app||!Number.isSafeInteger(v.release)||v.release<=local.release||typeof v.version!=='string'||!v.version.trim()||v.version.length>60)return;
+    if(!remote||v.release>remote.release){remote={app:v.app,release:v.release,version:v.version.trim(),operationalBuild:typeof v.operationalBuild==='string'?v.operationalBuild.slice(0,60):''};autoTried=false;majorHandled=false;snoozeUntil=0}
+    renderBanner();apply(true);
+   }catch(e){/* Missing file, offline, malformed JSON: keep the operational app running. */}
+  })();
+  try{await flight}finally{clearTimeout(deadline);flight=null;schedule()}
+ }
+ function start(){
+  if(started)return;started=true;
+  // Clean the cache-busting query once the requested build really loaded, not while still stale.
+  try{const u=new URL(location.href);if(u.searchParams.get('_ofv')===String(local.release)){u.searchParams.delete('_ofv');history.replaceState(history.state,'',u.href)}}catch{}
+  void check(false);
+ }
+ document.addEventListener('visibilitychange',()=>{if(visible())void check(true);else if(timer!==null){clearTimeout(timer);timer=null}});
+ window.addEventListener('focus',()=>void check(true));
+ window.addEventListener('online',()=>void check(true));
+ window.addEventListener('offline',()=>{if(timer!==null){clearTimeout(timer);timer=null}});
+ // If the published notice arrived while a user was consulting, wait until the public form is clear.
+ document.addEventListener('click',()=>{if(!remote||checkingUI)return;checkingUI=true;setTimeout(()=>{checkingUI=false;renderBanner();apply(true)},350)},true);
+ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',start,{once:true});else start();
+})();
+
+</script>
+<meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#176b5d"><meta name="referrer" content="no-referrer"><title>Mi Pedido Oriflame</title>
 <style>
 :root{--ink:#182e29;--muted:#647971;--green:#176b5d;--mint:#e4f3ec;--line:#dce7e0;--bg:#f4f7f4;--white:#fff}*{box-sizing:border-box}body{margin:0;background:var(--bg);font:15px/1.5 system-ui,-apple-system,Segoe UI,sans-serif;color:var(--ink)}[hidden]{display:none!important}button,input,select,textarea{font:inherit}button,a,input,select,textarea{-webkit-tap-highlight-color:transparent}button,a.btn{min-height:44px;cursor:pointer;border-radius:10px;border:1px solid var(--line);padding:11px 15px;background:white;color:var(--green);font-weight:650;text-decoration:none;text-align:center;display:inline-flex;align-items:center;justify-content:center;gap:8px}button:hover,a.btn:hover{background:#eef7f1}button:disabled{opacity:.5;cursor:wait}button.primary,a.primary{background:var(--green);color:white;border-color:var(--green)}button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid #a1cbbb;outline-offset:2px}header{background:white;border-bottom:1px solid var(--line)}.head{max-width:1000px;margin:auto;padding:15px 20px;display:flex;align-items:center;justify-content:space-between}.brand{letter-spacing:.25em;font-size:19px;font-weight:650}.brand small{display:block;letter-spacing:.05em;font-size:10px;color:var(--muted);font-weight:500}.head span{font-size:12px;color:var(--muted)}main{max-width:900px;padding:20px 16px 32px;margin:auto}.hero{background:linear-gradient(115deg,#deefe5,#eff7e9);border:1px solid #d2e6d8;border-radius:22px;padding:28px;display:flex;align-items:center;justify-content:space-between;gap:12px}.eyebrow{font-size:11px;letter-spacing:.14em;text-transform:uppercase;font-weight:700;color:var(--green)}h1{font-size:clamp(27px,5vw,42px);line-height:1.12;letter-spacing:-.04em;margin:7px 0 10px}h2{font-size:21px;letter-spacing:-.02em;margin:0 0 12px}h3{font-size:16px;margin:0 0 8px}p{margin:5px 0;color:var(--muted)}.hero svg{width:115px;flex-shrink:0}.panel{background:white;border:1px solid var(--line);border-radius:16px;padding:18px;margin-top:16px;box-shadow:0 3px 15px #163b2510}.formgrid{display:grid;grid-template-columns:1fr auto;gap:12px;align-items:end}label{font-size:13px;font-weight:650;display:block;margin-bottom:5px}input,select,textarea{width:100%;border:1px solid #cbdad0;border-radius:9px;padding:12px;background:#fff;color:var(--ink);min-height:46px;font-size:16px}textarea{min-height:110px;resize:vertical}small,.sub{color:var(--muted);font-size:12px}.notice{padding:11px 14px;background:#f0f6f2;border-radius:10px;color:#426657;margin-top:12px}.error{background:#fff1e9;color:#8b4228}.success{background:#e4f3e9;color:#226144}.toolbar{display:flex;flex-wrap:wrap;align-items:center;gap:8px;justify-content:space-between;margin:18px 0 9px}.tabs{display:flex;gap:5px;flex-wrap:wrap}.tabs button{padding:7px 12px;min-height:40px;font-size:13px}.tabs .active{background:var(--green);color:white;border-color:var(--green)}.counts{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:13px}.metric{border:1px solid var(--line);border-radius:12px;padding:12px;background:white}.metric strong{font-size:26px;display:block;line-height:1.2}.metric small{display:block}.month{font-size:12px;text-transform:uppercase;letter-spacing:.1em;color:var(--muted);margin:19px 0 8px}.orders{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}.order{background:linear-gradient(180deg,#ffffff,#fbfdfc);border:1px solid #d9e7df;border-radius:18px;padding:17px;min-width:0;box-shadow:0 8px 22px #163b250c}.order-top{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;margin-bottom:8px}.courier-mark{display:inline-flex;align-items:center;gap:8px;padding:7px 12px;border-radius:999px;font-size:15px;font-weight:850;letter-spacing:.01em;text-transform:none}.mode-pill{display:inline-flex;align-items:center;padding:6px 10px;border-radius:999px;background:#f0f5f2;color:#355d52;font-size:12px;font-weight:700}.agency-line{font-size:13px;color:#355d52;background:#f3f8f5;border:1px solid #e0ece6;border-radius:12px;padding:10px 12px;margin:4px 0 10px}.line{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}.courier{font-size:12px;font-weight:800;letter-spacing:.06em}.badge{font-size:12px;border-radius:20px;background:#f2f3ec;padding:4px 9px;color:#725c24;max-width:100%;overflow-wrap:anywhere}.badge.done{background:#e3f2e8;color:#216843}.order h3{margin:14px 0 4px}.details{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin:10px 0 14px}.detail-block{background:#f7faf8;border:1px solid #e4eee8;border-radius:14px;padding:12px}.details small{display:block;font-size:11px;font-weight:700;letter-spacing:.04em;text-transform:uppercase;color:#6a7b74;margin-bottom:4px}.details strong{display:block;overflow-wrap:anywhere;font-size:19px;line-height:1.18}.actions{display:grid;gap:8px}.actions .btn{width:100%;font-size:13px}.whatsapp{color:#197144!important;background:#eff9f0!important;border-color:#cee7d2!important}.channel{display:flex;align-items:center;justify-content:space-between;gap:16px;background:#e9f2ed}.channel .btn{flex-shrink:0}footer{text-align:center;font-size:12px;color:var(--muted);padding:8px 16px 24px}.footerlink{background:none;border:0;min-height:32px;padding:3px 8px;font-size:12px}.admin{max-width:1100px}.adminhead{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap}.admin .counts{grid-template-columns:repeat(3,1fr)}.configgrid{display:grid;grid-template-columns:repeat(3,1fr);gap:12px}.configgrid .metric label{margin-top:10px}.configgrid .metric h3{margin-bottom:4px}.barline{display:grid;grid-template-columns:100px 1fr 65px;align-items:center;gap:9px;margin:8px 0;font-size:13px}.bar{height:9px;background:#e8eee9;border-radius:10px;overflow:hidden}.bar span{display:block;height:100%;background:#57a58c;border-radius:10px}.empty{text-align:center;padding:25px 12px;color:var(--muted)}.admin table{border-collapse:collapse;width:100%;font-size:13px}.admin td,.admin th{padding:8px;text-align:left;border-bottom:1px solid var(--line)}.tablewrap{overflow:auto}.banner{margin-top:10px;color:#865e22;background:#fff3d8;padding:8px 12px;border-radius:8px;font-size:12px}.consent{font-size:12px;margin-top:15px;display:flex;gap:6px;align-items:center;flex-wrap:wrap}.consent button{min-height:36px;font-size:12px;padding:5px 10px}@media(max-width:620px){main{padding:12px 12px 24px}.head{padding:12px 15px}.head span{font-size:10px}.hero{padding:21px 17px;border-radius:16px}.hero svg{width:75px}.formgrid{grid-template-columns:1fr;gap:9px}.panel{padding:15px}.orders,.configgrid{grid-template-columns:1fr}.channel{align-items:stretch;flex-direction:column}.admin .counts{grid-template-columns:repeat(2,1fr)}.counts .metric{padding:9px}.metric strong{font-size:23px}.metric small{font-size:11px}.toolbar{align-items:flex-start;flex-direction:column}.brand{font-size:16px}.tabs{width:100%}.tabs button{flex:1}.details{grid-template-columns:1fr;gap:8px}.hero p{font-size:13px}}@media(prefers-reduced-motion:reduce){*{scroll-behavior:auto!important}}
 
@@ -251,7 +393,7 @@
 <section class="panel"><h2>Consulta tus pedidos</h2><form id="searchForm" class="formgrid"><div><label for="code">Código de socio</label><input id="code" inputmode="numeric" autocomplete="off" maxlength="15" placeholder="" required pattern="[0-9]{5,15}"></div><button class="primary" id="searchBtn">Consultar pedidos</button></form><div id="notice" role="status" aria-live="polite" hidden></div></section>
 <section id="results" hidden><div class="toolbar"><h2 style="margin:0">Mis envíos</h2><button id="clear" type="button">Nueva consulta</button></div><div id="freshness" class="sub"></div><div class="toolbar"><div class="guide-total"><strong id="nAll">0</strong> <span id="resultCountLabel">envíos encontrados</span></div><select id="month" aria-label="Mes de envío" style="width:auto;max-width:100%;min-height:40px;font-size:13px"><option value="all">Todos los meses</option></select></div><section id="scgResult" hidden></section><div id="tgResult" class="tg-results" hidden></div><div id="orderList"></div></section>
 <div class="support-grid support-grid-single"><section id="transportGalapagosCard" class="panel support-card" hidden><div class="support-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 16l3-9h12l3 9-9 5-9-5zM12 7v14M8 7V3h8v4M2 21h20"/></svg></div><h3>Transporte y Galápagos</h3><p>Revisa este canal cuando tu pedido pertenezca a Transporte o Galápagos.</p><a class="btn whatsapp" id="channelLink" target="_blank" rel="noopener noreferrer" href="https://whatsapp.com/channel/0029Vb7XW029sBIAFN75dq1R">Consultar canal de WhatsApp ↗</a></section><section id="masterCard" class="panel support-card master"><div id="masterNormalIcon" class="support-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 13v-2a8 8 0 0 1 16 0v2M4 12H3v5h4v-5H4zM20 12h1v5h-4v-5h3zM20 17c0 3-3 4-6 4h-2"/></svg></div><h3 id="masterNormalTitle">¿Aún necesitas ayuda?</h3><p id="masterNormalText">Si aún necesitas ayuda, escríbenos directamente.</p><div id="emptyCopy" role="status" aria-live="polite" hidden><div class="empty-head"><span class="empty-icon" aria-hidden="true"><svg viewBox="0 0 24 24" focusable="false"><path d="m3 7.5 9-4.5 9 4.5-9 4.5-9-4.5ZM3 7.5v9l9 4.5M12 12v9M21 7.5v4M7.5 5.25l9 4.5"/><circle cx="18" cy="16.5" r="3.5"/><path d="m20.5 19 2 2"/></svg></span><h2>No encontramos pedidos asociados a tu código</h2></div><p>Si realizaste un pedido recientemente, su información podría estar pendiente de actualización.</p><p>Verifica tu código de socio o vuelve a consultar más tarde.</p></div><a class="btn primary" id="masterLink" target="_blank" rel="noopener noreferrer" hidden>Contactar a Distribución ↗</a><small id="masterUnavailable">Contacto de Distribución no disponible.</small><button id="emptyClear" type="button" hidden>Nueva consulta</button></section></div></main>
-<main id="adminView" class="admin" hidden><div class="adminhead"><div><h1>Distribución · Administración</h1></div><div><button id="back">Volver al portal</button> <button id="signOut" hidden>Cerrar sesión</button></div></div><section id="loginPanel" class="panel"><h2>Acceso administrativo</h2><form id="loginForm"><div class="configgrid"><div><label for="email">Correo</label><input id="email" type="email" autocomplete="username" required></div><div><label for="password">Contraseña</label><input id="password" type="password" autocomplete="current-password" required></div><button class="primary">Ingresar</button></div></form><div id="loginMsg" role="status"></div></section><div id="adminContent" hidden><div class="tabs" id="adminTabs" style="margin-top:16px"><button data-tab="dash" class="active">Dashboard</button><button data-tab="contacts">Contactos</button><button data-tab="sync">Sincronización</button></div><section id="dash" class="panel adminTab"><div class="line"><h2>Uso del portal</h2><div class="tabs" id="period"><button data-days="1">Hoy</button><button class="active" data-days="7">7 días</button><button data-days="30">30 días</button><button id="refreshStats">Actualizar</button></div></div><p id="statsMsg">Estadísticas de consultas del portal</p><div id="metrics" class="counts"></div><div id="trend"></div><div id="breakdown"></div><h3 style="margin-top:24px">Consumo de esta pestaña</h3><div class="tablewrap"><table><thead><tr><th>Módulo</th><th>Lecturas estimadas</th><th>Escrituras confirmadas</th><th>Caché</th></tr></thead><tbody id="usageLocal"></tbody></table></div><small>Operaciones observadas desde esta pestaña. No incluye lecturas auxiliares de reglas, índices ni operaciones de otros usuarios.</small></section><section id="contacts" class="panel adminTab" hidden><h2>Contactos y enlaces</h2><form id="settingsForm"><label style="display:flex;align-items:center;gap:8px;margin:12px 0"><input id="portalEnabled" type="checkbox" style="width:auto;min-height:0"> Consultas públicas habilitadas</label><div id="contactFields" class="configgrid"></div><section class="metric advisor-config" aria-labelledby="advisorTitle"><div class="line"><h3 id="advisorTitle">Servientrega · Contactos por responsable</h3><button type="button" id="addAdvisor">+ Agregar responsable</button></div><div id="advisorRows"></div><small>El celular general de Servientrega se utiliza si el responsable no tiene un número configurado. Guarda los cambios al finalizar.</small></section><div class="metric master-config"><h3>Contacto máster · Distribución</h3><label for="masterPhone">Celular WhatsApp</label><input id="masterPhone" inputmode="tel" placeholder="0991234567"><br><button type="button" id="testMaster">Probar WhatsApp</button></div><label style="margin-top:16px" for="template">Mensaje de WhatsApp</label><textarea id="template" maxlength="1000"></textarea><small>Campos: {socio}, {courier}, {guia}, {pedido}, {modalidad}, {agencia}</small><label style="margin-top:14px" for="announcement">Comunicado general</label><textarea id="announcement" maxlength="400" placeholder="Opcional"></textarea><button id="saveGeneralConfig" class="primary" style="margin-top:14px">Guardar configuración general</button><div id="saveMsg" role="status"></div></form></section><section id="sync" class="panel adminTab" hidden><div class="line"><h2>Monitoreo de sincronización</h2><button id="refreshSync">Comprobar estado</button></div><div id="syncInfo"></div><a class="btn" href="https://console.firebase.google.com/project/distribucion-b0ee1/firestore/usage" target="_blank" rel="noopener noreferrer">Ver consumo real de Firestore ↗</a></section></div></main><footer>Oriflame Ecuador · Servicio de Distribución <span style="white-space:nowrap">· V3.6.7</span></footer>
+<main id="adminView" class="admin" hidden><div class="adminhead"><div><h1>Distribución · Administración</h1></div><div><button id="back">Volver al portal</button> <button id="signOut" hidden>Cerrar sesión</button></div></div><section id="loginPanel" class="panel"><h2>Acceso administrativo</h2><form id="loginForm"><div class="configgrid"><div><label for="email">Correo</label><input id="email" type="email" autocomplete="username" required></div><div><label for="password">Contraseña</label><input id="password" type="password" autocomplete="current-password" required></div><button class="primary">Ingresar</button></div></form><div id="loginMsg" role="status"></div></section><div id="adminContent" hidden><div class="tabs" id="adminTabs" style="margin-top:16px"><button data-tab="dash" class="active">Dashboard</button><button data-tab="contacts">Contactos</button><button data-tab="sync">Sincronización</button></div><section id="dash" class="panel adminTab"><div class="line"><h2>Uso del portal</h2><div class="tabs" id="period"><button data-days="1">Hoy</button><button class="active" data-days="7">7 días</button><button data-days="30">30 días</button><button id="refreshStats">Actualizar</button></div></div><p id="statsMsg">Estadísticas de consultas del portal</p><div id="metrics" class="counts"></div><div id="trend"></div><div id="breakdown"></div><h3 style="margin-top:24px">Consumo de esta pestaña</h3><div class="tablewrap"><table><thead><tr><th>Módulo</th><th>Lecturas estimadas</th><th>Escrituras confirmadas</th><th>Caché</th></tr></thead><tbody id="usageLocal"></tbody></table></div><small>Operaciones observadas desde esta pestaña. No incluye lecturas auxiliares de reglas, índices ni operaciones de otros usuarios.</small></section><section id="contacts" class="panel adminTab" hidden><h2>Contactos y enlaces</h2><form id="settingsForm"><label style="display:flex;align-items:center;gap:8px;margin:12px 0"><input id="portalEnabled" type="checkbox" style="width:auto;min-height:0"> Consultas públicas habilitadas</label><div id="contactFields" class="configgrid"></div><section class="metric advisor-config" aria-labelledby="advisorTitle"><div class="line"><h3 id="advisorTitle">Servientrega · Contactos por responsable</h3><button type="button" id="addAdvisor">+ Agregar responsable</button></div><div id="advisorRows"></div><small>El celular general de Servientrega se utiliza si el responsable no tiene un número configurado. Guarda los cambios al finalizar.</small></section><div class="metric master-config"><h3>Contacto máster · Distribución</h3><label for="masterPhone">Celular WhatsApp</label><input id="masterPhone" inputmode="tel" placeholder="0991234567"><br><button type="button" id="testMaster">Probar WhatsApp</button></div><label style="margin-top:16px" for="template">Mensaje de WhatsApp</label><textarea id="template" maxlength="1000"></textarea><small>Campos: {socio}, {courier}, {guia}, {pedido}, {modalidad}, {agencia}</small><label style="margin-top:14px" for="announcement">Comunicado general</label><textarea id="announcement" maxlength="400" placeholder="Opcional"></textarea><button id="saveGeneralConfig" class="primary" style="margin-top:14px">Guardar configuración general</button><div id="saveMsg" role="status"></div></form></section><section id="sync" class="panel adminTab" hidden><div class="line"><h2>Monitoreo de sincronización</h2><button id="refreshSync">Comprobar estado</button></div><div id="syncInfo"></div><a class="btn" href="https://console.firebase.google.com/project/distribucion-b0ee1/firestore/usage" target="_blank" rel="noopener noreferrer">Ver consumo real de Firestore ↗</a></section></div></main><footer>Oriflame Ecuador · Servicio de Distribución <span style="white-space:nowrap">· V3.6.9</span></footer>
 <script src="https://www.gstatic.com/firebasejs/10.12.5/firebase-app-compat.js"></script><script src="https://www.gstatic.com/firebasejs/10.12.5/firebase-auth-compat.js"></script><script src="https://www.gstatic.com/firebasejs/10.12.5/firebase-firestore-compat.js"></script>
 <script>
 
@@ -1102,8 +1244,66 @@ $('tgSync').onclick=async()=>{if(busy)return;busy=true;stop=false;setOperationBu
 // Monitor of confirmed source publications. No new Firestore reads, writes, listeners, or polling.
 const pushSources={servientrega:'Servientrega',laar:'LAAR',urbano:'Urbano',scg:'SCG',tg:'Transporte y Galápagos'};
 const pushBox=document.createElement('section');pushBox.className='publication-monitor';
-pushBox.innerHTML=`<div class="publication-head"><h3>Publicaciones automáticas</h3><span id="pushSummary" class="publication-summary" role="status" aria-live="polite">Por comprobar</span></div><div class="publication-grid">${Object.entries(pushSources).map(([c,n])=>`<article class="publication-card" id="pushCard-${c}" data-tone="pending"><div class="publication-card-head"><h4>${n}</h4><span class="publication-state" id="pushBadge-${c}">Por comprobar</span></div><div class="publication-date"><small>Última publicación registrada</small><strong id="pushDate-${c}">—</strong></div><p id="pushStatus-${c}" class="publication-result" role="status">Sin comprobar.</p></article>`).join('')}</div><p class="publication-note">El estado corresponde a la última publicación registrada, no a una comprobación en tiempo real de la base de origen.</p>`;
+pushBox.innerHTML=`<div class="publication-head"><h3>Publicaciones automáticas</h3><span id="pushSummary" class="publication-summary" role="status" aria-live="polite">Por comprobar</span></div><div class="publication-grid">${Object.entries(pushSources).map(([c,n])=>`<article class="publication-card" id="pushCard-${c}" data-tone="pending"><div class="publication-card-head"><h4>${n}</h4><span class="publication-state" id="pushBadge-${c}">Por comprobar</span></div><div class="publication-date"><small>Última sincronización registrada</small><strong id="pushDate-${c}">—</strong></div><p id="pushStatus-${c}" class="publication-result" role="status">Sin comprobar.</p></article>`).join('')}</div><p class="publication-note">El estado corresponde a la última publicación registrada, no a una comprobación en tiempo real de la base de origen.</p>`;
 root.prepend(pushBox);
+// Approval is a server-authorized admin operation; requests are untrusted until manually checked.
+const devicesBox=document.createElement('section');devicesBox.className='publication-monitor';devicesBox.innerHTML='<div class="publication-head"><h3>Equipos autorizados</h3><button type="button" id="ofDevicesRefresh">Comprobar equipos</button></div><p class="publication-note">Las solicitudes llegan al confirmar la base. Autoriza únicamente los equipos que reconozcas. Los operadores no deben repetir la carga.</p><p id="ofDevicesStatus" role="status" class="publication-result">Pulsa Comprobar equipos para ver las solicitudes.</p><div id="ofDevicesPending" class="publication-grid"></div><details style="margin-top:12px"><summary>Equipos vinculados</summary><div id="ofDevicesActive" class="publication-grid" style="margin-top:10px"></div></details>';
+root.insertBefore(devicesBox,pushBox.nextSibling);
+let ofDevicesBusy=false;
+const deviceName=c=>pushSources[c]||c;
+const deviceAllowed=()=>logged&&auth?.currentUser?.uid===ADMIN_UID&&!$('adminView').hidden;
+function deviceRow(title,uid,description,action,label){
+ const item=document.createElement('article');item.className='publication-card';
+ const h=document.createElement('h4');h.textContent=title;item.append(h);
+ const p=document.createElement('p');p.className='publication-result';p.style.overflowWrap='anywhere';p.style.userSelect='all';p.textContent=uid;item.append(p);
+ const detail=document.createElement('p');detail.className='publication-result';detail.textContent=description;item.append(detail);
+ if(action){const b=document.createElement('button');b.type='button';b.textContent=label;b.addEventListener('click',action);item.append(b)}
+ return item;
+}
+async function ofDevicesLoad(){
+ if(!deviceAllowed()||ofDevicesBusy)return;
+ ofDevicesBusy=true;$('ofDevicesStatus').textContent='Comprobando solicitudes…';
+ try{
+  const [requests,active]=await Promise.all([store.collection('portal_link_requests').limit(100).get({source:'server'}),store.collection('portal_publishers').limit(100).get({source:'server'})]);tick('sync',Math.max(1,requests.size)+Math.max(1,active.size));
+  if(!deviceAllowed())return;
+  const pending=$('ofDevicesPending'),list=$('ofDevicesActive');pending.replaceChildren();list.replaceChildren();
+  const byUid=new Map(active.docs.map(d=>[d.id,d.data()]));
+  let count=0,linked=0;
+  for(const d of requests.docs){
+   const r=d.data();if(!r||typeof r.uid!=='string'||!Object.hasOwn(pushSources,r.courier)||d.id!==r.uid+'_'+r.courier)continue;
+   const already=Array.isArray(byUid.get(r.uid)?.couriers)&&byUid.get(r.uid).couriers.includes(r.courier);
+   if(already)continue;count++;
+   pending.append(deviceRow(deviceName(r.courier),r.uid,'Solicitud de vinculación · verificar equipo',()=>ofDevicesChange(r.uid,r.courier,true,d.id),'Autorizar equipo'));
+  }
+  for(const d of active.docs){
+   for(const c of Array.isArray(d.data().couriers)?d.data().couriers:[]){if(!Object.hasOwn(pushSources,c))continue;linked++;list.append(deviceRow(deviceName(c),d.id,'Autorizado',()=>ofDevicesChange(d.id,c,false,null),'Revocar acceso'))}
+  }
+  $('ofDevicesStatus').textContent=count+' solicitudes pendientes · '+linked+' autorizaciones'+(requests.size===100||active.size===100?' · se muestran hasta 100 documentos por lista.':'');
+ }catch(e){$('ofDevicesStatus').textContent='No se pudo comprobar: '+(e.message||'verifica las reglas de Distribución.')}
+ finally{ofDevicesBusy=false}
+}
+async function ofDevicesChange(uid,c,allow,requestId){
+ if(!deviceAllowed()||ofDevicesBusy||!Object.hasOwn(pushSources,c))return;
+ if(!confirm((allow?'¿Confirmas que reconoces este equipo de ':'¿Revocar el acceso de este equipo a ')+deviceName(c)+'?\nUID: '+uid))return;
+ ofDevicesBusy=true;
+ try{
+  assertAdmin();const publisher=store.collection('portal_publishers').doc(uid),request=requestId?store.collection('portal_link_requests').doc(requestId):null;
+  await store.runTransaction(async tx=>{
+   const d=await tx.get(publisher),r=request?await tx.get(request):null;
+   if(allow&&(!r?.exists||r.data().uid!==uid||r.data().courier!==c))throw Error('La solicitud cambió; comprueba nuevamente.');
+   const before=Array.isArray(d.data()?.couriers)?d.data().couriers:[];
+   const after=allow?[...new Set([...before,c])]:before.filter(x=>x!==c);
+   if(after.length)tx.set(publisher,{couriers:after},{merge:true});else if(d.exists)tx.delete(publisher);
+   if(request)tx.delete(request);
+  });
+  $('ofDevicesStatus').textContent=allow?'Equipo autorizado. La publicación se reintentará automáticamente.':'Acceso revocado.';
+ }catch(e){alert('No se completó la autorización: '+(e.message||e))}
+ finally{ofDevicesBusy=false}
+ if(deviceAllowed())await ofDevicesLoad();
+}
+$('ofDevicesRefresh').addEventListener('click',()=>void ofDevicesLoad());
+if(globalThis.__oriflameReleaseControl)globalThis.__oriflameReleaseControl.guard(()=>ofDevicesBusy);
+
 function pushPresentation(v,error=false){
  if(error)return {tone:'error',badge:'No verificada',date:'—',message:'No se pudo comprobar la publicación.'};
  if(!v?.lastSuccess)return {tone:'pending',badge:'Pendiente',date:'—',message:'Aún no hay publicación registrada.'};
@@ -1147,8 +1347,18 @@ document.addEventListener('portal-admin-ready',()=>void checkPushStatus());
 $('refreshSync').addEventListener('click',()=>void checkPushStatus());
 
 // test hook intentionally absent from production; all actions are admin-gated.
+
+if(globalThis.__oriflameReleaseControl){
+globalThis.__oriflameReleaseControl.guard(()=>(busy));
+}
 return {enrichLookupOrders};
 })();
 
 
+
+if(globalThis.__oriflameReleaseControl){
+globalThis.__oriflameReleaseControl.guard(()=>(configSaving||statBusy||!!configPending||!!$('searchBtn')?.disabled));
+try{if(typeof saveSCGConfig==="function") saveSCGConfig=globalThis.__oriflameReleaseControl.wrap(saveSCGConfig);}catch(e){}
+try{if(typeof saveTGSettings==="function") saveTGSettings=globalThis.__oriflameReleaseControl.wrap(saveTGSettings);}catch(e){}
+}
 </script></body></html>
