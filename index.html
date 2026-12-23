@@ -20,7 +20,7 @@
 // Independent static version check. Does not access Firebase.
 (function(){
  'use strict';
- const local={"app":"distribucion","release":202612220001,"version":"3.6.9"};
+ const local={"app":"distribucion","release":202612220003,"version":"3.6.10"};
  const PERIOD=300000, MIN_FOCUS=15000, TIMEOUT=8000;
  const guards=[], operations=new Set();
  let timer=null,flight=null,lastCheck=0,remote=null,banner=null,status=null,action=null,checkingUI=false,autoTried=false,majorHook=null,majorHandled=false,started=false,snoozeUntil=0;
@@ -333,6 +333,20 @@
 #adminView .publication-grid{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:10px;align-items:stretch}
 #adminView .publication-card{min-width:0;background:#fff;border:1px solid #dce7e0;border-top:3px solid #b98c24;border-radius:12px;padding:14px;display:flex;flex-direction:column;gap:12px;box-shadow:0 2px 7px #14382b07}
 #adminView .publication-card[data-tone=success]{border-top-color:#23865c}
+#adminView #pushMonitor .publication-grid{grid-template-columns:repeat(3,minmax(0,1fr))}
+#adminView #pushMonitor .publication-card h4{min-height:0;font-size:16px}
+#adminView #pushMonitor .publication-card{gap:12px}
+#adminView #pushMonitor .publication-count{margin:0;color:#587069;font-size:11px;line-height:1.4}
+#adminView #pushMonitor .publication-manual{padding:10px;background:#f5f8f6;border:1px solid #e6eee9;border-radius:8px}
+#adminView #pushMonitor .publication-result{margin:0;line-height:1.4}
+#adminView #pushMonitor .push-legend{display:flex;flex-wrap:wrap;gap:10px 17px;align-items:center;margin-top:14px}
+#adminView #pushMonitor .push-legend span{display:inline-flex;gap:6px;align-items:center}
+#adminView #pushMonitor .push-dot{display:inline-block;width:8px;height:8px;border-radius:50%;background:#b98c24}
+#adminView #pushMonitor .push-dot.success{background:#23865c}
+#adminView #pushMonitor .push-dot.error{background:#b73846}
+@media(max-width:690px){#adminView #pushMonitor .publication-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:430px){#adminView #pushMonitor .publication-grid{grid-template-columns:minmax(0,1fr)}#adminView #pushMonitor .publication-card{display:flex;flex-direction:column}#adminView #pushMonitor .publication-date{border-top:1px solid #e8efea;padding-top:10px}}
+
 #adminView .publication-card[data-tone=error]{border-top-color:#b73846}
 #adminView .publication-card-head{display:flex;flex-direction:column;gap:8px;align-items:flex-start}
 #adminView .publication-card h4{margin:0;color:#16463b;font-size:15px;font-weight:750;line-height:1.25;min-height:2.5em;overflow-wrap:anywhere}
@@ -393,7 +407,7 @@
 <section class="panel"><h2>Consulta tus pedidos</h2><form id="searchForm" class="formgrid"><div><label for="code">Código de socio</label><input id="code" inputmode="numeric" autocomplete="off" maxlength="15" placeholder="" required pattern="[0-9]{5,15}"></div><button class="primary" id="searchBtn">Consultar pedidos</button></form><div id="notice" role="status" aria-live="polite" hidden></div></section>
 <section id="results" hidden><div class="toolbar"><h2 style="margin:0">Mis envíos</h2><button id="clear" type="button">Nueva consulta</button></div><div id="freshness" class="sub"></div><div class="toolbar"><div class="guide-total"><strong id="nAll">0</strong> <span id="resultCountLabel">envíos encontrados</span></div><select id="month" aria-label="Mes de envío" style="width:auto;max-width:100%;min-height:40px;font-size:13px"><option value="all">Todos los meses</option></select></div><section id="scgResult" hidden></section><div id="tgResult" class="tg-results" hidden></div><div id="orderList"></div></section>
 <div class="support-grid support-grid-single"><section id="transportGalapagosCard" class="panel support-card" hidden><div class="support-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 16l3-9h12l3 9-9 5-9-5zM12 7v14M8 7V3h8v4M2 21h20"/></svg></div><h3>Transporte y Galápagos</h3><p>Revisa este canal cuando tu pedido pertenezca a Transporte o Galápagos.</p><a class="btn whatsapp" id="channelLink" target="_blank" rel="noopener noreferrer" href="https://whatsapp.com/channel/0029Vb7XW029sBIAFN75dq1R">Consultar canal de WhatsApp ↗</a></section><section id="masterCard" class="panel support-card master"><div id="masterNormalIcon" class="support-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 13v-2a8 8 0 0 1 16 0v2M4 12H3v5h4v-5H4zM20 12h1v5h-4v-5h3zM20 17c0 3-3 4-6 4h-2"/></svg></div><h3 id="masterNormalTitle">¿Aún necesitas ayuda?</h3><p id="masterNormalText">Si aún necesitas ayuda, escríbenos directamente.</p><div id="emptyCopy" role="status" aria-live="polite" hidden><div class="empty-head"><span class="empty-icon" aria-hidden="true"><svg viewBox="0 0 24 24" focusable="false"><path d="m3 7.5 9-4.5 9 4.5-9 4.5-9-4.5ZM3 7.5v9l9 4.5M12 12v9M21 7.5v4M7.5 5.25l9 4.5"/><circle cx="18" cy="16.5" r="3.5"/><path d="m20.5 19 2 2"/></svg></span><h2>No encontramos pedidos asociados a tu código</h2></div><p>Si realizaste un pedido recientemente, su información podría estar pendiente de actualización.</p><p>Verifica tu código de socio o vuelve a consultar más tarde.</p></div><a class="btn primary" id="masterLink" target="_blank" rel="noopener noreferrer" hidden>Contactar a Distribución ↗</a><small id="masterUnavailable">Contacto de Distribución no disponible.</small><button id="emptyClear" type="button" hidden>Nueva consulta</button></section></div></main>
-<main id="adminView" class="admin" hidden><div class="adminhead"><div><h1>Distribución · Administración</h1></div><div><button id="back">Volver al portal</button> <button id="signOut" hidden>Cerrar sesión</button></div></div><section id="loginPanel" class="panel"><h2>Acceso administrativo</h2><form id="loginForm"><div class="configgrid"><div><label for="email">Correo</label><input id="email" type="email" autocomplete="username" required></div><div><label for="password">Contraseña</label><input id="password" type="password" autocomplete="current-password" required></div><button class="primary">Ingresar</button></div></form><div id="loginMsg" role="status"></div></section><div id="adminContent" hidden><div class="tabs" id="adminTabs" style="margin-top:16px"><button data-tab="dash" class="active">Dashboard</button><button data-tab="contacts">Contactos</button><button data-tab="sync">Sincronización</button></div><section id="dash" class="panel adminTab"><div class="line"><h2>Uso del portal</h2><div class="tabs" id="period"><button data-days="1">Hoy</button><button class="active" data-days="7">7 días</button><button data-days="30">30 días</button><button id="refreshStats">Actualizar</button></div></div><p id="statsMsg">Estadísticas de consultas del portal</p><div id="metrics" class="counts"></div><div id="trend"></div><div id="breakdown"></div><h3 style="margin-top:24px">Consumo de esta pestaña</h3><div class="tablewrap"><table><thead><tr><th>Módulo</th><th>Lecturas estimadas</th><th>Escrituras confirmadas</th><th>Caché</th></tr></thead><tbody id="usageLocal"></tbody></table></div><small>Operaciones observadas desde esta pestaña. No incluye lecturas auxiliares de reglas, índices ni operaciones de otros usuarios.</small></section><section id="contacts" class="panel adminTab" hidden><h2>Contactos y enlaces</h2><form id="settingsForm"><label style="display:flex;align-items:center;gap:8px;margin:12px 0"><input id="portalEnabled" type="checkbox" style="width:auto;min-height:0"> Consultas públicas habilitadas</label><div id="contactFields" class="configgrid"></div><section class="metric advisor-config" aria-labelledby="advisorTitle"><div class="line"><h3 id="advisorTitle">Servientrega · Contactos por responsable</h3><button type="button" id="addAdvisor">+ Agregar responsable</button></div><div id="advisorRows"></div><small>El celular general de Servientrega se utiliza si el responsable no tiene un número configurado. Guarda los cambios al finalizar.</small></section><div class="metric master-config"><h3>Contacto máster · Distribución</h3><label for="masterPhone">Celular WhatsApp</label><input id="masterPhone" inputmode="tel" placeholder="0991234567"><br><button type="button" id="testMaster">Probar WhatsApp</button></div><label style="margin-top:16px" for="template">Mensaje de WhatsApp</label><textarea id="template" maxlength="1000"></textarea><small>Campos: {socio}, {courier}, {guia}, {pedido}, {modalidad}, {agencia}</small><label style="margin-top:14px" for="announcement">Comunicado general</label><textarea id="announcement" maxlength="400" placeholder="Opcional"></textarea><button id="saveGeneralConfig" class="primary" style="margin-top:14px">Guardar configuración general</button><div id="saveMsg" role="status"></div></form></section><section id="sync" class="panel adminTab" hidden><div class="line"><h2>Monitoreo de sincronización</h2><button id="refreshSync">Comprobar estado</button></div><div id="syncInfo"></div><a class="btn" href="https://console.firebase.google.com/project/distribucion-b0ee1/firestore/usage" target="_blank" rel="noopener noreferrer">Ver consumo real de Firestore ↗</a></section></div></main><footer>Oriflame Ecuador · Servicio de Distribución <span style="white-space:nowrap">· V3.6.9</span></footer>
+<main id="adminView" class="admin" hidden><div class="adminhead"><div><h1>Distribución · Administración</h1></div><div><button id="back">Volver al portal</button> <button id="signOut" hidden>Cerrar sesión</button></div></div><section id="loginPanel" class="panel"><h2>Acceso administrativo</h2><form id="loginForm"><div class="configgrid"><div><label for="email">Correo</label><input id="email" type="email" autocomplete="username" required></div><div><label for="password">Contraseña</label><input id="password" type="password" autocomplete="current-password" required></div><button class="primary">Ingresar</button></div></form><div id="loginMsg" role="status"></div></section><div id="adminContent" hidden><div class="tabs" id="adminTabs" style="margin-top:16px"><button data-tab="dash" class="active">Dashboard</button><button data-tab="contacts">Contactos</button><button data-tab="sync">Sincronización</button></div><section id="dash" class="panel adminTab"><div class="line"><h2>Uso del portal</h2><div class="tabs" id="period"><button data-days="1">Hoy</button><button class="active" data-days="7">7 días</button><button data-days="30">30 días</button><button id="refreshStats">Actualizar</button></div></div><p id="statsMsg">Estadísticas de consultas del portal</p><div id="metrics" class="counts"></div><div id="trend"></div><div id="breakdown"></div><h3 style="margin-top:24px">Consumo de esta pestaña</h3><div class="tablewrap"><table><thead><tr><th>Módulo</th><th>Lecturas estimadas</th><th>Escrituras confirmadas</th><th>Caché</th></tr></thead><tbody id="usageLocal"></tbody></table></div><small>Operaciones observadas desde esta pestaña. No incluye lecturas auxiliares de reglas, índices ni operaciones de otros usuarios.</small></section><section id="contacts" class="panel adminTab" hidden><h2>Contactos y enlaces</h2><form id="settingsForm"><label style="display:flex;align-items:center;gap:8px;margin:12px 0"><input id="portalEnabled" type="checkbox" style="width:auto;min-height:0"> Consultas públicas habilitadas</label><div id="contactFields" class="configgrid"></div><section class="metric advisor-config" aria-labelledby="advisorTitle"><div class="line"><h3 id="advisorTitle">Servientrega · Contactos por responsable</h3><button type="button" id="addAdvisor">+ Agregar responsable</button></div><div id="advisorRows"></div><small>El celular general de Servientrega se utiliza si el responsable no tiene un número configurado. Guarda los cambios al finalizar.</small></section><div class="metric master-config"><h3>Contacto máster · Distribución</h3><label for="masterPhone">Celular WhatsApp</label><input id="masterPhone" inputmode="tel" placeholder="0991234567"><br><button type="button" id="testMaster">Probar WhatsApp</button></div><label style="margin-top:16px" for="template">Mensaje de WhatsApp</label><textarea id="template" maxlength="1000"></textarea><small>Campos: {socio}, {courier}, {guia}, {pedido}, {modalidad}, {agencia}</small><label style="margin-top:14px" for="announcement">Comunicado general</label><textarea id="announcement" maxlength="400" placeholder="Opcional"></textarea><button id="saveGeneralConfig" class="primary" style="margin-top:14px">Guardar configuración general</button><div id="saveMsg" role="status"></div></form></section><section id="sync" class="panel adminTab" hidden><div class="line"><h2>Monitoreo de sincronización</h2><button id="refreshSync">Comprobar estado</button></div><div id="syncInfo"></div><a class="btn" href="https://console.firebase.google.com/project/distribucion-b0ee1/firestore/usage" target="_blank" rel="noopener noreferrer">Ver consumo real de Firestore ↗</a></section></div></main><footer>Oriflame Ecuador · Servicio de Distribución <span style="white-space:nowrap">· V3.6.10</span></footer>
 <script src="https://www.gstatic.com/firebasejs/10.12.5/firebase-app-compat.js"></script><script src="https://www.gstatic.com/firebasejs/10.12.5/firebase-auth-compat.js"></script><script src="https://www.gstatic.com/firebasejs/10.12.5/firebase-firestore-compat.js"></script>
 <script>
 
@@ -985,8 +999,8 @@ async function updateSmart(c,{automatic=false,force=false,sharedBudget=null}={})
 }
 
 for(const c of Object.keys(names))void paintSmart(c);
-async function updateRoutine(c){return (await updateSmart(c)).message}
-root.addEventListener('click',async e=>{let b=e.target.closest('button[data-c]');if(!b||busy)return;let c=b.dataset.c,a=b.dataset.a,advanced=b.id==='maintRun';busy=true;stop=false;setOperationBusy(true);hideRunProgress(c);if(advanced)$('maintStatus').textContent='Ejecutando en '+names[c]+'…';try{assertAdmin();display(c,a==='probe'?'Comprobando origen…':'Preparando actualización…');let f=async()=>{if(a==='routine')return updateRoutine(c);if(a==='smartverify')return (await updateSmart(c,{force:true})).message;if(a==='smartreset'){if(!confirm('¿Reiniciar solo el avance inteligente local? Se conservan los pedidos publicados.'))return 'Sin cambios.';await resetSmart(c);return 'Avance inteligente reiniciado.'}if(['recent','states','sync'].includes(a)){const smart=await readSmart(c);if(smart&&smart.phase!=='done')throw Error('Hay una actualización inteligente pendiente. Continúala o reiníciala en mantenimiento.')}if(a==='probe')return probe(c);if(a==='recent')return updateRecent(c);if(a==='states')return updateStates(c);if(a==='reset'){if(!confirm('¿Reiniciar el avance local de la revisión histórica? No elimina guías publicadas.'))return 'Sin cambios.';await saveJob(c,null);return 'Avance de revisión histórica reiniciado. Los pedidos publicados se conservan.'}if(!tested.has(c)){const sample=await probe(c);if(!tested.has(c))throw Error(sample)}return sync(c)};let result=navigator.locks?await navigator.locks.request('oriflame-portal-sync',{ifAvailable:true},lock=>{if(!lock)throw Error('Otra pestaña está sincronizando.');return f()}):await f();display(c,result);if(advanced)$('maintStatus').textContent=names[c]+': '+result;if(a==='sync'){const completed=await readJob(c);if(completed?.phase==='done')await resetSmart(c);await selectAdminModule('sync',true)}}catch(err){console.error('Sincronización independiente',err);display(c,'Detenido: '+(err.code?err.code+' · ':'')+(err.message||String(err))+' — progreso confirmado conservado; no se modificaron las bases de origen.');if(advanced)$('maintStatus').textContent=$('ind-msg-'+c).textContent}finally{if(a==='sync'||a==='reset')await refreshHistory(c);hideRunProgress(c);busy=false;setOperationBusy(false)}});
+async function updateRoutine(c,force=false){const result=await updateSmart(c,{force});if(result.complete)recordManualReview(c);return result.message}
+root.addEventListener('click',async e=>{let b=e.target.closest('button[data-c]');if(!b||busy)return;let c=b.dataset.c,a=b.dataset.a,advanced=b.id==='maintRun';busy=true;stop=false;setOperationBusy(true);hideRunProgress(c);if(advanced)$('maintStatus').textContent='Ejecutando en '+names[c]+'…';try{assertAdmin();display(c,a==='probe'?'Comprobando origen…':'Preparando actualización…');let f=async()=>{if(a==='routine')return updateRoutine(c);if(a==='smartverify')return updateRoutine(c,true);if(a==='smartreset'){if(!confirm('¿Reiniciar solo el avance inteligente local? Se conservan los pedidos publicados.'))return 'Sin cambios.';await resetSmart(c);return 'Avance inteligente reiniciado.'}if(['recent','states','sync'].includes(a)){const smart=await readSmart(c);if(smart&&smart.phase!=='done')throw Error('Hay una actualización inteligente pendiente. Continúala o reiníciala en mantenimiento.')}if(a==='probe')return probe(c);if(a==='recent')return updateRecent(c);if(a==='states')return updateStates(c);if(a==='reset'){if(!confirm('¿Reiniciar el avance local de la revisión histórica? No elimina guías publicadas.'))return 'Sin cambios.';await saveJob(c,null);return 'Avance de revisión histórica reiniciado. Los pedidos publicados se conservan.'}if(!tested.has(c)){const sample=await probe(c);if(!tested.has(c))throw Error(sample)}return sync(c)};let result=navigator.locks?await navigator.locks.request('oriflame-portal-sync',{ifAvailable:true},lock=>{if(!lock)throw Error('Otra pestaña está sincronizando.');return f()}):await f();display(c,result);if(advanced)$('maintStatus').textContent=names[c]+': '+result;if(a==='sync'){const completed=await readJob(c);if(completed?.phase==='done')await resetSmart(c);await selectAdminModule('sync',true)}}catch(err){console.error('Sincronización independiente',err);display(c,'Detenido: '+(err.code?err.code+' · ':'')+(err.message||String(err))+' — progreso confirmado conservado; no se modificaron las bases de origen.');if(advanced)$('maintStatus').textContent=$('ind-msg-'+c).textContent}finally{if(a==='sync'||a==='reset')await refreshHistory(c);hideRunProgress(c);busy=false;setOperationBusy(false)}});
 // Exact Servientrega status diagnostic: no listing of source or destination collections.
 function exactStatePlan(entries,n){const keys=Object.keys(entries||{}).filter(k=>{const p=entries[k];return p.courier==='servientrega'&&String(p.guide)===n.guide&&String(p.order||'')===String(n.order||'')});if(!keys.length)return null;return {...entries,...Object.fromEntries(keys.map(k=>[k,refreshIndexedFields(entries[k],n)]))}}
 async function verifyServiGuide(guide){
@@ -1132,7 +1146,7 @@ async function updateSCG({automatic=false}={}){
  // An unchanged and recently confirmed index needs no writes at all.
  if(!plans.length&&scgEnabled(cfg)&&scgStamp(cfg)&&Date.now()-scgStamp(cfg)<4*3600000){
   const message='SCG actualizado · '+fmt(future.eligible)+' pedidos activos · '+fmt(unchanged)+' socios sin cambios · 0 escrituras.'+(future.invalid.length?' · '+fmt(future.invalid.length)+' pedidos omitidos por código incompatible.':'');
-  line.textContent=message;renderSCGPublication(cfg);return {complete:true,message};
+  line.textContent=message;renderSCGPublication(cfg);return {complete:true,reviewed:true,message};
  }
  line.textContent='Publicando únicamente '+fmt(plans.length)+' socios con cambios…';
  let generation=oldGeneration,confirmations=0;
@@ -1158,14 +1172,14 @@ async function updateSCG({automatic=false}={}){
  }
  const added=plans.filter(p=>p.value&&!previous.has(p.member)).length,removed=plans.filter(p=>!p.value).length,modified=plans.length-added-removed;
  const message='SCG actualizado · '+fmt(future.eligible)+' pedidos activos · '+fmt(future.map.size)+' socios · '+fmt(added)+' nuevos · '+fmt(modified)+' modificados · '+fmt(removed)+' retirados del índice público · '+fmt(unchanged)+' sin cambios · '+fmt(plans.length)+' escrituras de socios y '+fmt(confirmations)+' confirmaciones.'+(future.invalid.length?' · '+fmt(future.invalid.length)+' pedidos omitidos por código incompatible. Revisa el detalle.':'');
- line.textContent=message;renderSCGPublication({...cfg,scgMode:SCG_MODE,scgReady:true,scgSyncAt:Date.now()});return {complete:true,message};
+ line.textContent=message;renderSCGPublication({...cfg,scgMode:SCG_MODE,scgReady:true,scgSyncAt:Date.now()});return {complete:true,reviewed:true,message};
 }
 const scgBox=document.createElement('section');scgBox.className='sync-card scg-admin';scgBox.dataset.source='scg';scgBox.style.setProperty('--courier-accent','#166b57');
 scgBox.innerHTML=`<h3>SCG</h3><small>Centro de Servicios GYE</small><p class="sub" id="scgPublication">Estado de publicación: por consultar</p><p class="sub" id="scgConnection">Lectura de pedidos activos de SCG.</p><div class="sync-card-actions"><button type="button" id="scgSync" class="primary">Actualizar pedidos y estados</button></div><p id="scgSyncStatus" role="status" aria-live="polite">Sin actividad en esta sesión.</p><p id="scgDeviceUid" class="sub" style="overflow-wrap:anywhere;user-select:all" hidden></p><details class="scg-check scg-invalid" id="scgInvalid" hidden><summary id="scgInvalidTitle">Pedidos omitidos</summary><p>Revisa estos códigos en el reporte de SCG. Se aceptan entre 5 y 15 dígitos.</p><div id="scgInvalidList" role="list" style="white-space:pre-wrap;overflow-wrap:anywhere;max-height:220px;overflow:auto;font-size:12px"></div></details>`;
 $('syncSources').append(scgBox);
 
 async function runSCGPublish(automatic){const run=()=>updateSCG({automatic});return navigator.locks?await navigator.locks.request('oriflame-portal-sync',{ifAvailable:true},lock=>{if(!lock)throw Error('Otra pestaña está sincronizando.');return run()}):await run()}
-$('scgSync').onclick=async()=>{if(busy)return;busy=true;stop=false;setOperationBusy(true);try{const result=await runSCGPublish(false);$('scgSyncStatus').textContent=result.message}catch(e){$('scgSyncStatus').textContent='Detenido: '+(e.message||String(e))}finally{busy=false;setOperationBusy(false)}};
+$('scgSync').onclick=async()=>{if(busy)return;busy=true;stop=false;setOperationBusy(true);try{const result=await runSCGPublish(false);if(result.complete&&result.reviewed)recordManualReview('scg');$('scgSyncStatus').textContent=result.message}catch(e){$('scgSyncStatus').textContent='Detenido: '+(e.message||String(e))}finally{busy=false;setOperationBusy(false)}};
 
 // Source already uses Firebase anonymous authentication. This connection only executes reads.
 const TG_SOURCE_CONFIG={apiKey:"AIzaSyAOwG7-JYAD4l35GTWXEfDez4B0M0O3GJ8",authDomain:"provisiong-courier.firebaseapp.com",projectId:"provisiong-courier",storageBucket:"provisiong-courier.firebasestorage.app",messagingSenderId:"63887507227",appId:"1:63887507227:web:466d8c431422fcc90bddbe"};
@@ -1213,7 +1227,7 @@ async function updateTG(){
  const period=tgPeriod(),db=await tgConnect(),rootRef=db.collection('consolidador').doc('estado');
  const start=await rootRef.get({source:'server'});tick('sync',1);const revision=tgRevision(start);
  const generation0=Number(cfg.tgGeneration||0);
- if(tgReady(cfg)&&cfg.tgRevision===revision){renderTGPublication(cfg);return {complete:true,message:'Sin cambios · revisión '+revision+' · 1 lectura de origen · 0 escrituras.'}}
+ if(tgReady(cfg)&&cfg.tgRevision===revision){renderTGPublication(cfg);return {complete:true,reviewed:true,message:'Sin cambios · revisión '+revision+' · 1 lectura de origen · 0 escrituras.'}}
  const verify=async()=>{assertAdmin();if(stop||tgPeriod()!==period)throw Error('Actualización pausada o cambió el mes. Vuelve a ejecutar.');const snap=await rootRef.get({source:'server'});tick('sync',1);if(tgRevision(snap)!==revision)throw Error('El Consolidador cambió durante la lectura. Vuelve a actualizar.')};
  const col=rootRef.collection('registros');
  const source=await tgReadPage(col,{query:col.where('tipo','in',['TRANSPORTE','GALAPAGOS']),onPage:n=>out.textContent='Leyendo únicamente Transporte y Galápagos · '+fmt(n)+' registros…'});
@@ -1234,17 +1248,17 @@ async function updateTG(){
  };
  if(changes.length<=400){await commit(changes,true)}else{await commit([],false);try{for(let i=0;i<changes.length;i+=400){await verify();await commit(changes.slice(i,i+400),false);out.textContent='Publicando '+fmt(Math.min(i+400,changes.length))+' de '+fmt(changes.length)+' cambios…'}await verify();await commit([],true)}catch(e){renderTGPublication({tgReady:false});throw Error((e.message||String(e))+' · Publicación pendiente: vuelve a actualizar.')}} 
  const message='Actualización completada · '+fmt(future.included)+' pedidos del período · '+fmt(future.map.size)+' socios · '+fmt(changes.length)+' cambios · '+fmt(future.invalid)+' omitidos (fecha/código/datos) · '+fmt(source.reads)+' lecturas de registros · '+fmt(changes.length)+' escrituras de socio y '+fmt(controlWrites)+' de control.';
- renderTGPublication({...cfg,tgReady:true,tgMode:TG_MODE,tgPeriod:period,tgRevision:revision});return {complete:true,message};
+ renderTGPublication({...cfg,tgReady:true,tgMode:TG_MODE,tgPeriod:period,tgRevision:revision});return {complete:true,reviewed:true,message};
 }
 const tgBox=document.createElement('section');tgBox.className='sync-card scg-admin tg-admin';tgBox.dataset.source='tg';tgBox.style.setProperty('--courier-accent','#327d69');
 tgBox.innerHTML='<h3>Transporte y Galápagos</h3><small>Consolidador de Couriers</small><p class="sub" id="tgPublication">Estado de publicación: por consultar</p><p class="sub">Mes actual y anterior</p><div class="sync-card-actions"><button type="button" id="tgSync" class="primary">Actualizar pedidos</button></div><p id="tgSyncStatus" role="status" aria-live="polite">Sin actividad en esta sesión.</p>';
 $('syncSources').append(tgBox);
-$('tgSync').onclick=async()=>{if(busy)return;busy=true;stop=false;setOperationBusy(true);try{const run=()=>updateTG();const result=navigator.locks?await navigator.locks.request('oriflame-portal-sync',{ifAvailable:true},lock=>{if(!lock)throw Error('Otra pestaña está sincronizando.');return run()}):await run();$('tgSyncStatus').textContent=result.message}catch(e){$('tgSyncStatus').textContent='Detenido: '+(e?.code==='permission-denied'?'El Firebase provisiong-courier no permite la lectura con esta sesión. Revisa sus reglas sin modificarlas todavía.':e.message||String(e))}finally{busy=false;setOperationBusy(false)}};
+$('tgSync').onclick=async()=>{if(busy)return;busy=true;stop=false;setOperationBusy(true);try{const run=()=>updateTG();const result=navigator.locks?await navigator.locks.request('oriflame-portal-sync',{ifAvailable:true},lock=>{if(!lock)throw Error('Otra pestaña está sincronizando.');return run()}):await run();if(result.complete&&result.reviewed)recordManualReview('tg');$('tgSyncStatus').textContent=result.message}catch(e){$('tgSyncStatus').textContent='Detenido: '+(e?.code==='permission-denied'?'El Firebase provisiong-courier no permite la lectura con esta sesión. Revisa sus reglas sin modificarlas todavía.':e.message||String(e))}finally{busy=false;setOperationBusy(false)}};
 
-// Monitor of confirmed source publications. No new Firestore reads, writes, listeners, or polling.
+// Monitor of confirmed source publications. Five existing report reads only; manual review dates are local.
 const pushSources={servientrega:'Servientrega',laar:'LAAR',urbano:'Urbano',scg:'SCG',tg:'Transporte y Galápagos'};
-const pushBox=document.createElement('section');pushBox.className='publication-monitor';
-pushBox.innerHTML=`<div class="publication-head"><h3>Publicaciones automáticas</h3><span id="pushSummary" class="publication-summary" role="status" aria-live="polite">Por comprobar</span></div><div class="publication-grid">${Object.entries(pushSources).map(([c,n])=>`<article class="publication-card" id="pushCard-${c}" data-tone="pending"><div class="publication-card-head"><h4>${n}</h4><span class="publication-state" id="pushBadge-${c}">Por comprobar</span></div><div class="publication-date"><small>Última sincronización registrada</small><strong id="pushDate-${c}">—</strong></div><p id="pushStatus-${c}" class="publication-result" role="status">Sin comprobar.</p></article>`).join('')}</div><p class="publication-note">El estado corresponde a la última publicación registrada, no a una comprobación en tiempo real de la base de origen.</p>`;
+const pushBox=document.createElement('section');pushBox.className='publication-monitor';pushBox.id='pushMonitor';
+pushBox.innerHTML=`<div class="publication-head"><h3>Publicaciones automáticas</h3><span id="pushSummary" class="publication-summary" role="status" aria-live="polite">Por comprobar</span></div><div class="publication-grid">${Object.entries(pushSources).map(([c,n])=>`<article class="publication-card" id="pushCard-${c}" data-tone="pending"><div class="publication-card-head"><h4>${n}</h4><span class="publication-state" id="pushBadge-${c}">Por comprobar</span></div><div class="publication-date"><small>Última publicación automática registrada</small><strong id="pushDate-${c}">—</strong><p id="pushCount-${c}" class="publication-count"></p></div><div class="publication-date publication-manual"><small>Última revisión desde Distribución</small><strong id="pushManual-${c}">—</strong><small>Registro de este navegador</small></div><p id="pushStatus-${c}" class="publication-result" role="status">Sin comprobar.</p></article>`).join('')}</div><div class="publication-note push-legend"><span><i class="push-dot success"></i> Confirmación reciente</span><span><i class="push-dot pending"></i> Por verificar</span><span><i class="push-dot error"></i> Error de verificación</span></div><p class="publication-note">La alerta amarilla indica que la publicación automática es anterior a una revisión manual, está incompleta o supera 24 h sin registro (7 días para Transporte y Galápagos). No confirma una caída del origen. La fecha de mantenimiento corresponde a la última revisión general registrada en este navegador, no a una publicación automática. No se consulta la base de origen desde este monitor.</p>`;
 root.prepend(pushBox);
 // Approval is a server-authorized admin operation; requests are untrusted until manually checked.
 const devicesBox=document.createElement('section');devicesBox.className='publication-monitor';devicesBox.innerHTML='<div class="publication-head"><h3>Equipos autorizados</h3><button type="button" id="ofDevicesRefresh">Comprobar equipos</button></div><p class="publication-note">Las solicitudes llegan al confirmar la base. Autoriza únicamente los equipos que reconozcas. Los operadores no deben repetir la carga.</p><p id="ofDevicesStatus" role="status" class="publication-result">Pulsa Comprobar equipos para ver las solicitudes.</p><div id="ofDevicesPending" class="publication-grid"></div><details style="margin-top:12px"><summary>Equipos vinculados</summary><div id="ofDevicesActive" class="publication-grid" style="margin-top:10px"></div></details>';
@@ -1304,41 +1318,69 @@ async function ofDevicesChange(uid,c,allow,requestId){
 $('ofDevicesRefresh').addEventListener('click',()=>void ofDevicesLoad());
 if(globalThis.__oriflameReleaseControl)globalThis.__oriflameReleaseControl.guard(()=>ofDevicesBusy);
 
-function pushPresentation(v,error=false){
- if(error)return {tone:'error',badge:'No verificada',date:'—',message:'No se pudo comprobar la publicación.'};
- if(!v?.lastSuccess)return {tone:'pending',badge:'Pendiente',date:'—',message:'Aún no hay publicación registrada.'};
- const time=v.lastSuccess.toDate();
- if(!(time instanceof Date)||isNaN(time.getTime()))return {tone:'error',badge:'No verificada',date:'—',message:'Fecha de publicación no válida.'};
- const date=new Intl.DateTimeFormat('es-EC',{timeZone:'America/Guayaquil',day:'2-digit',month:'2-digit',year:'numeric',hour:'2-digit',minute:'2-digit'}).format(time);
- const count=Number.isFinite(v.members)&&v.members>=0?v.members:0;
- if(v.complete!==true)return {tone:'pending',badge:'Pausa preventiva',date,message:fmt(count)+' escrituras de socios · pendientes por continuar.'};
- return {tone:'success',badge:'Confirmada',date,message:count===0?'0 escrituras de socios · sin cambios':fmt(count)+' escrituras de socios'};
+const pushLocalPrefix='oriflame-manual-review-v1:',pushLocalMemory=new Map(),pushReports=new Map(),pushPresentations=new Map();
+function pushTime(v){
+ try{let t=typeof v?.toMillis==='function'?v.toMillis():typeof v?.toDate==='function'?v.toDate().getTime():typeof v==='number'?v:typeof v==='string'?Date.parse(v):0;return Number.isFinite(t)&&t>0?t:0}catch{return 0}
+}
+function pushDate(t){return t?new Intl.DateTimeFormat('es-EC',{timeZone:'America/Guayaquil',day:'2-digit',month:'2-digit',year:'numeric',hour:'2-digit',minute:'2-digit'}).format(new Date(t)):'—'}
+async function manualReviewStamp(c){
+ let at=pushLocalMemory.get(c)||0;
+ try{at=Math.max(at,pushTime(Number(localStorage.getItem(pushLocalPrefix+c))))}catch{}
+ // Preserve the local date from the previous intelligent-update version, if available.
+ if(Object.hasOwn(names,c)){try{const old=await jobIO(smartCacheKey(c),'get');at=Math.max(at,pushTime(old?.finished))}catch{}}
+ at=Math.max(at,pushLocalMemory.get(c)||0);pushLocalMemory.set(c,at);return at
+}
+function recordManualReview(c){
+ const at=Date.now();pushLocalMemory.set(c,at);try{localStorage.setItem(pushLocalPrefix+c,String(at))}catch{}
+ if(pushReports.has(c)){const {v,error}=pushReports.get(c);paintPushCard(c,pushPresentation(v,error,at,c));paintPushSummary()}
+ else $('pushManual-'+c).textContent=pushDate(at);
+}
+function pushPresentation(v,error=false,manualAt=0,c='servientrega',now=Date.now()){
+ const manual=manualAt?pushDate(manualAt):'Sin registro local';
+ if(error)return {tone:'error',badge:'Error de verificación',date:'—',manual,count:'',message:'No se pudo leer el registro de publicación. Comprueba el estado nuevamente.'};
+ if(!v?.lastSuccess)return {tone:'pending',badge:'Sin publicación registrada',date:'—',manual,count:'',message:'No hay confirmación automática disponible.'};
+ const at=pushTime(v.lastSuccess);
+ if(!at)return {tone:'error',badge:'Fecha no válida',date:'—',manual,count:'',message:'El registro de publicación tiene una fecha no válida.'};
+ const date=pushDate(at);
+ const n=Number.isFinite(v.members)&&v.members>=0?v.members:0;
+ const count=n===0?'0 escrituras de socios · sin cambios':fmt(n)+' escrituras de socios';
+ if(v.complete!==true)return {tone:'pending',badge:'Publicación incompleta',date,manual,count,message:'La última ejecución no confirmó todos los cambios.'};
+ if(manualAt>at)return {tone:'pending',badge:'Automatización por verificar',date,manual,count,message:'La revisión manual es posterior a la última confirmación automática.'};
+ const limit=(c==='tg'?7:1)*86400000;
+ if(now-at>limit)return {tone:'pending',badge:'Confirmación antigua',date,manual,count,message:'No hay una confirmación automática reciente.'};
+ if(at>now+300000)return {tone:'pending',badge:'Fecha por verificar',date,manual,count,message:'La fecha registrada es posterior a la hora de este equipo.'};
+ return {tone:'success',badge:'Confirmación reciente',date,manual,count,message:'Última publicación automática completada.'};
 }
 function paintPushCard(c,p){
+ pushPresentations.set(c,p);
  $('pushCard-'+c).dataset.tone=p.tone;
  $('pushBadge-'+c).textContent=p.badge;
  $('pushDate-'+c).textContent=p.date;
+ $('pushManual-'+c).textContent=p.manual;
+ $('pushCount-'+c).textContent=p.count;
  $('pushStatus-'+c).textContent=p.message;
+}
+function paintPushSummary(){
+ const all=[...pushPresentations.values()];if(all.length!==Object.keys(pushSources).length)return;
+ const good=all.filter(p=>p.tone==='success').length,warning=all.filter(p=>p.tone==='pending').length,errors=all.filter(p=>p.tone==='error').length;
+ $('pushSummary').textContent=good+' recientes · '+warning+' por verificar · '+errors+(errors===1?' error':' errores');
+ $('pushSummary').dataset.tone=errors?'error':warning?'pending':'success';
 }
 let pushStatusTask=null;
 async function checkPushStatus(){
  if(!logged||auth?.currentUser?.uid!==ADMIN_UID||$('adminView').hidden)return;
  if(pushStatusTask)return pushStatusTask;
- $('pushSummary').textContent='Comprobando…';
+ $('pushSummary').textContent='Comprobando…';$('pushSummary').dataset.tone='pending';
  pushStatusTask=(async()=>{
-  const results=await Promise.all(Object.keys(pushSources).map(async c=>{
-   let p;
-   try{
-    const d=await store.collection('portal_push_state').doc(c).get({source:'server'});tick('sync',1);
-    p=pushPresentation(d.data());
-   }catch(e){p=pushPresentation(null,true)}
-   if(logged&&auth?.currentUser?.uid===ADMIN_UID&&!$('adminView').hidden)paintPushCard(c,p);
-   return p;
+  await Promise.all(Object.keys(pushSources).map(async c=>{
+   let v=null,error=false;
+   const manual=manualReviewStamp(c);
+   try{const d=await store.collection('portal_push_state').doc(c).get({source:'server'});tick('sync',1);v=d.data()}catch(e){error=true}
+   const at=Math.max(await manual,pushLocalMemory.get(c)||0);
+   if(logged&&auth?.currentUser?.uid===ADMIN_UID&&!$('adminView').hidden){pushReports.set(c,{v,error});paintPushCard(c,pushPresentation(v,error,at,c))}
   }));
   if(!logged||auth?.currentUser?.uid!==ADMIN_UID||$('adminView').hidden)return;
-  const count=results.filter(p=>p.tone==='success').length;
-  $('pushSummary').textContent=count+' de '+results.length+' confirmadas';
-  $('pushSummary').dataset.tone=count===results.length?'success':results.some(p=>p.tone==='error')?'error':'pending';
+  paintPushSummary();
  })().finally(()=>pushStatusTask=null);
  return pushStatusTask;
 }
